@@ -104,8 +104,9 @@ function create_bumxpress_payin(array $order, string $otpCode = ''): array
     return bumxpress_request('/payins', $payload, 'payin_' . $order['public_ref']);
 }
 
-function sync_order_from_provider(array $order): array
+function sync_order_from_provider(array $order, ?string &$syncIssue = null): array
 {
+    $syncIssue = null;
     if (empty($order['provider_payin_id']) || !in_array($order['payment_status'], ['pending', 'initiating'], true)) {
         return $order;
     }
@@ -117,14 +118,17 @@ function sync_order_from_provider(array $order): array
             && ($provider['send_currency'] ?? '') === 'XAF'
             && ($provider['operator_code'] ?? '') === bumxpress_operator((string) $order['payment_operator']);
         if ($status === 'completed' && $amountMatches) {
-            db()->prepare("UPDATE orders SET payment_status = 'paid', paid_at = ? WHERE id = ?")
+            db()->prepare("UPDATE orders SET payment_status = 'paid', paid_at = ? WHERE id = ? AND payment_status IN ('pending','initiating')")
                 ->execute([date('Y-m-d H:i:s'), $order['id']]);
             $order['payment_status'] = 'paid';
             $order['paid_at'] = date('Y-m-d H:i:s');
         } elseif ($status === 'failed') {
-            db()->prepare("UPDATE orders SET payment_status = 'failed', failure_reason = ? WHERE id = ?")
+            db()->prepare("UPDATE orders SET payment_status = 'failed', failure_reason = ? WHERE id = ? AND payment_status IN ('pending','initiating')")
                 ->execute([substr((string) ($provider['failure_reason'] ?? 'Paiement refusé par le prestataire.'), 0, 255), $order['id']]);
             $order['payment_status'] = 'failed';
+        } elseif ($status === 'completed' && !$amountMatches) {
+            $syncIssue = 'amount_mismatch';
+            error_log('Bumxpress payin amount/operator mismatch for order ' . ($order['public_ref'] ?? 'unknown'));
         }
         if (!empty($provider['provider_action'])) {
             $action = json_encode($provider['provider_action'], JSON_UNESCAPED_UNICODE);
@@ -132,6 +136,7 @@ function sync_order_from_provider(array $order): array
             $order['provider_action_json'] = $action;
         }
     } catch (Throwable $exception) {
+        $syncIssue = 'provider_error';
         error_log('Bumxpress payin status check failed for ' . ($order['public_ref'] ?? 'unknown') . ': ' . $exception->getMessage());
     }
     return $order;

@@ -20,6 +20,7 @@ $orders = $stmt->fetchAll();
 require __DIR__ . '/header.php';
 ?>
 <div class="admin-page-title"><div><h1>Commandes</h1><p>La liste principale n’affiche que les paiements confirmés.</p></div></div>
+<?php if ($filter === 'pending'): ?><div class="callout mb-3"><?= icon('search', 18) ?><p>Pour une commande en attente avec un identifiant de paiement, vérifiez son état actuel auprès de Bumxpress. Cette vérification ne déclenche aucun paiement.</p></div><?php endif; ?>
 <nav class="admin-tabs" aria-label="Filtrer les commandes">
     <a class="admin-tab <?= $filter === 'paid' ? 'active' : '' ?>" href="/admin/commandes.php?statut=paid">Payées</a>
     <a class="admin-tab <?= $filter === 'pending' ? 'active' : '' ?>" href="/admin/commandes.php?statut=pending">En attente</a>
@@ -45,6 +46,12 @@ require __DIR__ . '/header.php';
                             <button class="admin-btn success" type="submit">Marquer « Livrer »</button>
                         </form>
                     <?php elseif ($order['payment_status'] === 'paid'): ?><span class="note-muted">Déjà livrée</span>
+                    <?php elseif (in_array($order['payment_status'], ['pending', 'initiating'], true) && !empty($order['provider_payin_id'])): ?>
+                        <form action="/admin/paiement-verifier.php" method="post">
+                            <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>"><input type="hidden" name="id" value="<?= (int) $order['id'] ?>">
+                            <button class="admin-btn" type="submit">Vérifier le paiement</button>
+                        </form>
+                    <?php elseif (in_array($order['payment_status'], ['pending', 'initiating'], true)): ?><span class="note-muted">Référence Bumxpress manquante</span>
                     <?php else: ?><span class="note-muted">Aucune livraison possible</span><?php endif; ?>
                     <?php if ($order['failure_reason']): ?><div class="note-muted mt-1"><?= h($order['failure_reason']) ?></div><?php endif; ?>
                 </td>
