@@ -13,6 +13,9 @@ $environment = env_value('BUMXPRESS_ENVIRONMENT', 'sandbox');
 require __DIR__ . '/header.php';
 ?>
 <div class="admin-page-title"><div><h1>Paramètres</h1><p>Vérifiez la configuration et les informations de sécurité du site.</p></div></div>
+<?php if ($driver === 'sqlite' && $environment === 'production'): ?>
+    <div class="notice notice-error">Attention : ce preview utilise l’API Bumxpress de production avec une base SQLite locale, séparée de Hostinger. N’effectuez pas de paiements réels depuis cette URL; utilisez le site Hostinger.</div>
+<?php endif; ?>
 <section class="admin-grid two-col">
     <article class="admin-panel">
         <h2>Base de données</h2>

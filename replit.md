@@ -28,4 +28,6 @@ Bundle delivery is manual: after the signed Bumxpress payin event confirms the e
 - The published API documentation does not expose a wallet-balance read endpoint. The admin dashboard links to the Bumxpress merchant portal rather than inventing a balance.
 - Select `BUMXPRESS_ENVIRONMENT=sandbox` while using sandbox credentials. Production credentials and production mode can move real money.
 - The admin payout form treats the entered amount as the total withdrawal budget, estimates a 1.5% payout fee, and sends the remaining net amount. The webhook verifies that net send amount.
+- In Admin → Orders → Pending, “Vérifier le paiement” performs a read-only payin status request and updates the local order only when Bumxpress returns a final status; this does not initiate a payment.
+- Never use the Replit preview for real payments when it runs with SQLite and production Bumxpress credentials. Hostinger's MySQL database is separate, so callbacks cannot reconcile an order created in the preview database.
 - In a Hostinger deployment, configure the secure values and database settings in hosting configuration, then register the webhook URL and signing secret in Bumxpress.
